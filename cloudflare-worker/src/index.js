@@ -1590,9 +1590,49 @@ export default {
         );
         const subId = subInsert?.meta?.last_row_id;
         const submission = await d1First(env, "SELECT * FROM submissions WHERE id = ?", [subId]);
-        generateRecommendationAI(env, submission)
-          .then(({ recommendation }) => sendApprovalEmail(env, submission, recommendation, token))
-          .catch(() => {});
+
+        // Start AI generation once and race it against a 30s timeout.
+        // Finance receives the full recommendation if AI is fast; placeholder otherwise.
+        const aiPromise = generateRecommendationAI(env, submission).then((r) => r.recommendation);
+        ctx.waitUntil(
+          (async () => {
+            let recommendation;
+            let timedOut = false;
+            try {
+              recommendation = await Promise.race([
+                aiPromise,
+                new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 30_000)),
+              ]);
+            } catch (err) {
+              if (err.message !== "timeout") console.error("[reco] AI generation error:", err);
+              timedOut = true;
+              // Send placeholder immediately so finance gets Approve/Deny links
+              await sendApprovalEmail(
+                env,
+                submission,
+                "AI recommendation is being generated — open the ExI web app for the full analysis.",
+                token
+              ).catch((e) => console.error("[email] placeholder email failed:", e));
+              // Wait for original AI promise — no new call
+              recommendation = await aiPromise.catch(() => null);
+            }
+            if (!timedOut && recommendation) {
+              // AI finished within 30s — send rich recommendation email
+              await sendApprovalEmail(env, submission, recommendation, token).catch((err) =>
+                console.error("[email] approval email failed:", err)
+              );
+            }
+            // Always persist recommendation when it arrives
+            if (recommendation) {
+              await d1Run(
+                env,
+                "UPDATE submissions SET recommendation_text = ?, recommendation_updated_at = datetime('now') WHERE id = ?",
+                [recommendation, subId]
+              ).catch((err) => console.error("[reco] persist failed:", err));
+            }
+          })()
+        );
+
         return jsonResponse(request, env, 200, { success: true, id: subId, parsed });
       }
 

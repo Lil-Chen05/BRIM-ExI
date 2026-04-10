@@ -5,7 +5,15 @@
       "Bash(ls:*)",
       "Bash(node -e \"const PDFDocument = require\\('pdfkit'\\); const doc = new PDFDocument\\({ bufferPages: true }\\); console.log\\('pdfkit ok, version:', require\\('./node_modules/pdfkit/package.json'\\).version\\); doc.end\\(\\);\")",
       "Bash(node -e ':*)",
-      "Bash(node --input-type=module)"
+      "Bash(node --input-type=module)",
+      "Bash(node -e \"require\\('dotenv'\\).config\\(\\); console.log\\('FINANCE_EMAIL:', process.env.FINANCE_EMAIL || '\\(not set\\)'\\); console.log\\('RESEND_API_KEY set:', !!process.env.RESEND_API_KEY\\); console.log\\('BASE_URL:', process.env.BASE_URL || '\\(not set - defaults to localhost\\)'\\);\")",
+      "Bash(node:*)",
+      "Bash(npx wrangler:*)",
+      "Bash(sqlite3:*)",
+      "Bash(git stash:*)",
+      "Bash(git pull:*)",
+      "Bash(curl -s http://localhost:3000/api/employees)",
+      "Bash(kill %1)"
     ]
   }
 }
